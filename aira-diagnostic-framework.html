@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aira Fitness — Gym Diagnostic Framework</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+  :root {
+    --black: #0a0a0a; --charcoal: #141414; --card: #1c1c1c; --border: #2a2a2a;
+    --accent: #e8ff3c; --accent-dim: rgba(232,255,60,0.12);
+    --red: #ff4545; --red-dim: rgba(255,69,69,0.12);
+    --green: #3cffa0; --green-dim: rgba(60,255,160,0.12);
+    --orange: #ff9f3c; --orange-dim: rgba(255,159,60,0.12);
+    --blue: #6688ff; --blue-dim: rgba(102,136,255,0.12);
+    --text: #e8e8e8; --muted: #666;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--black); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; min-height: 100vh; padding: 40px 24px 80px; }
+  .header { max-width: 960px; margin: 0 auto 48px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; border-bottom: 1px solid var(--border); padding-bottom: 24px; }
+  .logo { font-family: 'Bebas Neue', sans-serif; font-size: 42px; letter-spacing: 3px; color: var(--accent); line-height: 1; }
+  .logo span { color: var(--text); }
+  .tagline { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+  .framework { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+  .phase { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; transition: border-color 0.2s; }
+  .phase.active { border-color: var(--accent); }
+  .phase-header { display: flex; align-items: center; gap: 16px; padding: 18px 24px; cursor: pointer; background: var(--charcoal); user-select: none; }
+  .phase-header:hover { background: #1e1e1e; }
+  .phase-num { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: var(--accent); line-height: 1; min-width: 32px; opacity: 0.4; transition: opacity 0.2s; }
+  .phase.active .phase-num { opacity: 1; }
+  .phase-title { flex: 1; font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 1px; }
+  .phase-subtitle { font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 2px; text-transform: none; letter-spacing: 0; }
+  .phase-toggle { font-size: 18px; color: var(--muted); transition: transform 0.2s, color 0.2s; }
+  .phase.active .phase-toggle { transform: rotate(90deg); color: var(--accent); }
+  .phase-body { display: none; padding: 0 24px 24px; background: var(--card); }
+  .phase.active .phase-body { display: block; }
+  .section-label { font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin: 20px 0 10px; }
+  .metric-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+  .metric-card { background: var(--charcoal); border: 1px solid var(--border); border-radius: 3px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; position: relative; }
+  .metric-card .label { font-size: 11px; color: var(--muted); }
+  .metric-card input[type="number"], .metric-card select { font-family: 'DM Mono', monospace; font-size: 20px; color: var(--text); background: transparent; border: none; outline: none; width: 100%; padding: 2px 0; }
+  .metric-card select { font-size: 13px; cursor: pointer; }
+  .metric-card input::placeholder { color: var(--muted); }
+  .metric-card .source { font-size: 10px; color: var(--muted); }
+  .metric-card .target { font-size: 10px; color: var(--accent); }
+  .metric-card .flag { position: absolute; top: 8px; right: 10px; font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; display: none; }
+  .metric-card.warn { border-color: var(--red); }
+  .metric-card.warn .flag { display: block; color: var(--red); }
+  .metric-card.ok { border-color: var(--green); }
+  .metric-card.ok .flag { display: block; color: var(--green); }
+  .rates-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 8px; margin-top: 8px; }
+  .rate-badge { background: var(--charcoal); border: 1px solid var(--border); border-radius: 3px; padding: 10px 14px; }
+  .rate-badge .r-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .rate-badge .r-val { font-family: 'Bebas Neue', sans-serif; font-size: 28px; line-height: 1; color: var(--muted); }
+  .rate-badge .r-target { font-size: 10px; color: var(--muted); }
+  .rate-badge.rate-warn .r-val { color: var(--red); }
+  .rate-badge.rate-warn { border-color: var(--red); }
+  .rate-badge.rate-warn .r-target { color: var(--red); }
+  .rate-badge.rate-ok .r-val { color: var(--green); }
+  .rate-badge.rate-ok { border-color: var(--green); }
+  .rate-badge.rate-ok .r-target { color: var(--green); }
+  .tree { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .decision-node { border-left: 2px solid var(--border); padding: 12px 16px; border-radius: 0 3px 3px 0; display: flex; align-items: flex-start; gap: 12px; transition: border-color 0.15s, background 0.15s; }
+  .decision-node.selected-yes { border-color: var(--red); background: var(--red-dim); }
+  .decision-node.selected-no { border-color: var(--green); background: var(--green-dim); }
+  .node-q { flex: 1; font-size: 13px; line-height: 1.6; }
+  .node-q strong { display: block; font-weight: 600; margin-bottom: 3px; }
+  .node-q .threshold { font-family: 'DM Mono', monospace; color: var(--accent); font-size: 11px; display: block; margin-top: 3px; }
+  .node-actions { display: flex; gap: 6px; flex-shrink: 0; margin-top: 2px; }
+  .btn-yn { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 5px 12px; border: 1px solid var(--border); border-radius: 2px; cursor: pointer; background: transparent; color: var(--muted); transition: all 0.15s; }
+  .btn-yn.yes:hover, .btn-yn.yes.active { background: var(--red); border-color: var(--red); color: #000; }
+  .btn-yn.no:hover, .btn-yn.no.active { background: var(--green); border-color: var(--green); color: #000; }
+  .diagnosis-box { margin-top: 20px; border: 1px solid var(--border); border-radius: 3px; overflow: hidden; display: none; }
+  .diagnosis-box.show { display: block; }
+  .dx-header { padding: 14px 18px; font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 2px; }
+  .dx-header.leads { background: var(--red-dim); border-bottom: 1px solid var(--red); color: var(--red); }
+  .dx-header.appts { background: var(--orange-dim); border-bottom: 1px solid var(--orange); color: var(--orange); }
+  .dx-header.closing { background: var(--accent-dim); border-bottom: 1px solid var(--accent); color: var(--accent); }
+  .dx-body { padding: 16px 18px; background: var(--charcoal); }
+  .dx-body p { font-size: 13px; line-height: 1.7; color: #ccc; margin-bottom: 10px; }
+  .lever-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .lever { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--border); border-radius: 3px; font-size: 12px; line-height: 1.5; }
+  .lever-priority { font-family: 'Bebas Neue', sans-serif; font-size: 18px; min-width: 18px; color: var(--accent); line-height: 1.2; }
+  .lever-text { flex: 1; }
+  .lever-speed { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; flex-shrink: 0; }
+  .speed-fast { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+  .speed-mid { background: var(--orange-dim); color: var(--orange); border: 1px solid var(--orange); }
+  .pillars-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  @media (max-width: 600px) { .pillars-grid { grid-template-columns: repeat(2,1fr); } }
+  .pillar { background: var(--charcoal); border: 1px solid var(--border); border-radius: 3px; padding: 12px; cursor: pointer; text-align: center; user-select: none; transition: all 0.15s; }
+  .pillar:hover { border-color: var(--muted); }
+  .pillar.missing { border-color: var(--red); background: var(--red-dim); }
+  .pillar.present { border-color: var(--green); background: var(--green-dim); }
+  .pillar-name { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 1px; }
+  .pillar.missing .pillar-name { color: var(--red); }
+  .pillar.present .pillar-name { color: var(--green); }
+  .pillar-desc { font-size: 10px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .checklist { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .check-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; background: var(--charcoal); border: 1px solid var(--border); border-radius: 3px; cursor: pointer; user-select: none; transition: all 0.15s; }
+  .check-item:hover { border-color: var(--muted); }
+  .check-item.done { border-color: var(--green); background: var(--green-dim); opacity: 0.7; }
+  .check-box { width: 16px; height: 16px; border: 1px solid var(--border); border-radius: 2px; flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; font-size: 10px; }
+  .check-item.done .check-box { background: var(--green); border-color: var(--green); color: #000; }
+  .check-content { flex: 1; font-size: 12px; line-height: 1.6; }
+  .check-content strong { display: block; font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .check-time { font-size: 10px; color: var(--muted); padding: 2px 8px; border: 1px solid var(--border); border-radius: 20px; white-space: nowrap; flex-shrink: 0; }
+  .assessment-wrap textarea { width: 100%; min-height: 110px; background: var(--charcoal); border: 1px solid var(--border); border-radius: 3px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; line-height: 1.6; padding: 14px; resize: vertical; outline: none; transition: border-color 0.2s; }
+  .assessment-wrap textarea:focus { border-color: var(--accent); }
+  .assessment-wrap textarea::placeholder { color: var(--muted); }
+  .info-note { background: var(--charcoal); border-left: 2px solid var(--accent); padding: 10px 14px; font-size: 12px; line-height: 1.6; color: #bbb; border-radius: 0 3px 3px 0; margin-top: 8px; }
+  .info-note strong { color: var(--accent); }
+  .status-bar { max-width: 960px; margin: 24px auto 0; display: flex; gap: 8px; }
+  .status-step { flex: 1; height: 3px; background: var(--border); border-radius: 2px; transition: background 0.3s; }
+  .status-step.done { background: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="logo">AIRA <span>FITNESS</span></div>
+    <div class="tagline">VP Gym Diagnostic Framework · Field Edition</div>
+  </div>
+  <div style="text-align:right;">
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;">Location</div>
+    <input id="location-name" placeholder="Enter gym / location name" style="background:transparent;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:14px;font-family:'DM Sans',sans-serif;outline:none;text-align:right;padding:4px 0;width:230px;">
+  </div>
+</div>
+
+<div class="status-bar">
+  <div class="status-step" id="s1"></div>
+  <div class="status-step" id="s2"></div>
+  <div class="status-step" id="s3"></div>
+  <div class="status-step" id="s4"></div>
+</div>
+
+<div class="framework" style="margin-top:16px;">
+
+  <!-- PHASE 1 -->
+  <div class="phase active" id="phase1">
+    <div class="phase-header" onclick="togglePhase('phase1','s1')">
+      <div class="phase-num">01</div>
+      <div class="phase-title">Pull the Numbers
+        <div class="phase-subtitle">GymMaster + Lead Connector — get raw data first, judge second</div>
+      </div>
+      <div class="phase-toggle">›</div>
+    </div>
+    <div class="phase-body">
+      <div class="section-label">GymMaster — Membership Data</div>
+      <div class="metric-grid">
+        <div class="metric-card" id="mc-new-this">
+          <div class="label">New Members This Month</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-new-this">
+          <div class="source">GymMaster</div>
+          <div class="flag">⚠ Low</div>
+        </div>
+        <div class="metric-card" id="mc-new-last">
+          <div class="label">New Members Last Month</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-new-last">
+          <div class="source">GymMaster</div>
+          <div class="flag">Baseline</div>
+        </div>
+        <div class="metric-card" id="mc-cancel">
+          <div class="label">Cancellations This Month</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-cancel">
+          <div class="source">GymMaster</div>
+          <div class="flag">⚠ High</div>
+        </div>
+        <div class="metric-card" id="mc-gross">
+          <div class="label">Gross Income</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-gross">
+          <div class="source">GymMaster</div>
+          <div class="flag"></div>
+        </div>
+        <div class="metric-card" id="mc-eft">
+          <div class="label">Avg EFT Per Sale</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-eft">
+          <div class="source">GymMaster</div>
+          <div class="target">Target: $69+</div>
+          <div class="flag">⚠ Low</div>
+        </div>
+        <div class="metric-card" id="mc-pif">
+          <div class="label">Avg $ Per Sale (PIF)</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-pif">
+          <div class="source">GymMaster</div>
+          <div class="target">Target: $200+</div>
+          <div class="flag">⚠ Low</div>
+        </div>
+      </div>
+
+      <div class="section-label" style="margin-top:24px;">Lead Connector / GHL — Pipeline</div>
+      <div class="metric-grid">
+        <div class="metric-card" id="mc-leads">
+          <div class="label">Leads This Month</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-leads">
+          <div class="source">Lead Connector / GHL</div>
+          <div class="flag">⚠ Low</div>
+        </div>
+        <div class="metric-card" id="mc-appts">
+          <div class="label">Appointments Booked</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-appts">
+          <div class="source">Lead Connector / GHL</div>
+          <div class="flag">⚠ Low</div>
+        </div>
+        <div class="metric-card" id="mc-shows">
+          <div class="label">Appointments Showed</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-shows">
+          <div class="source">Lead Connector / GHL</div>
+          <div class="flag"></div>
+        </div>
+        <div class="metric-card" id="mc-closes">
+          <div class="label">Sales Closed</div>
+          <input type="number" placeholder="0" oninput="runDiagnosis()" id="v-closes">
+          <div class="source">Lead Connector / GHL</div>
+          <div class="flag"></div>
+        </div>
+      </div>
+
+      <div class="section-label" style="margin-top:16px;">Calculated Conversion Rates</div>
+      <div class="rates-row">
+        <div class="rate-badge" id="rb-booking"><div class="r-label">Booking Rate</div><div class="r-val" id="rv-booking">—</div><div class="r-target">Target: 50%+</div></div>
+        <div class="rate-badge" id="rb-show"><div class="r-label">Show Rate</div><div class="r-val" id="rv-show">—</div><div class="r-target">Target: 40–50%+</div></div>
+        <div class="rate-badge" id="rb-close"><div class="r-label">Close Rate</div><div class="r-val" id="rv-close">—</div><div class="r-target">Target: 75%</div></div>
+        <div class="rate-badge" id="rb-ltosale"><div class="r-label">Lead → Sale</div><div class="r-val" id="rv-ltosale">—</div><div class="r-target">Target: 30%+</div></div>
+      </div>
+
+      <div class="section-label" style="margin-top:24px;">Facebook Ads — Check If Leads Are Low</div>
+      <div class="metric-grid">
+        <div class="metric-card" id="mc-ads">
+          <div class="label">Ads Running?</div>
+          <select id="v-ads" onchange="runDiagnosis()">
+            <option value="">—</option>
+            <option value="yes">Yes — Active</option>
+            <option value="no">No — Not Running</option>
+            <option value="paused">Paused</option>
+          </select>
+          <div class="source">Facebook Ads Manager</div>
+          <div class="flag">⚠ Off</div>
+        </div>
+        <div class="metric-card" id="mc-adspend">
+          <div class="label">Daily Budget</div>
+          <input type="number" placeholder="0" id="v-adspend" oninput="runDiagnosis()">
+          <div class="source">Facebook Ads Manager</div>
+          <div class="target">Min: $15/day</div>
+          <div class="flag">⚠ Low</div>
+        </div>
+        <div class="metric-card" id="mc-cpl">
+          <div class="label">Cost Per Lead</div>
+          <input type="number" placeholder="0" id="v-cpl" oninput="runDiagnosis()">
+          <div class="source">Facebook Ads Manager</div>
+          <div class="target">Target: &lt;$15–$20</div>
+          <div class="flag">⚠ High</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 2 -->
+  <div class="phase" id="phase2">
+    <div class="phase-header" onclick="togglePhase('phase2','s2')">
+      <div class="phase-num">02</div>
+      <div class="phase-title">Identify the Bottleneck
+        <div class="phase-subtitle">A gym failing is always one of three things: Leads · Appointments · Closing</div>
+      </div>
+      <div class="phase-toggle">›</div>
+    </div>
+    <div class="phase-body">
+      <div class="tree">
+        <div class="decision-node" id="dn1">
+          <div class="node-q">
+            <strong>Is lead volume low?</strong>
+            Are they running Facebook ads? Are organic/WOW posts up weekly? Are they posting in local groups? Asking for referrals at end of every sale?
+            <span class="threshold">Red flag: CPL above $15–$20 → change ad offer or creative. Test: giveaway, keyfob, bootcamp</span>
+          </div>
+          <div class="node-actions">
+            <button class="btn-yn yes" onclick="setNode('dn1','yes')">Yes</button>
+            <button class="btn-yn no" onclick="setNode('dn1','no')">No</button>
+          </div>
+        </div>
+        <div class="decision-node" id="dn2">
+          <div class="node-q">
+            <strong>Is booking rate below 50% or show rate below 40%?</strong>
+            Are they calling every unbooked lead daily? Booking same-day or next-day? Confirming by text 2hr and 1hr before? Relentlessly rebooking no-shows?
+            <span class="threshold">Targets: 50%+ leads → booked appt · 40–50%+ booked appts → showed</span>
+          </div>
+          <div class="node-actions">
+            <button class="btn-yn yes" onclick="setNode('dn2','yes')">Yes</button>
+            <button class="btn-yn no" onclick="setNode('dn2','no')">No</button>
+          </div>
+        </div>
+        <div class="decision-node" id="dn3">
+          <div class="node-q">
+            <strong>Is close rate below 75% or avg sale below target?</strong>
+            Are they running the full tour + sit down + assume the sale script? Using drops? EFT $69+? PIF $200+?
+            <span class="threshold">Target: 75% of showed appts close · EFT $69+ · PIF $200+</span>
+          </div>
+          <div class="node-actions">
+            <button class="btn-yn yes" onclick="setNode('dn3','yes')">Yes</button>
+            <button class="btn-yn no" onclick="setNode('dn3','no')">No</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 PILLARS — shows when close issue flagged -->
+      <div id="pillars-section" style="display:none;">
+        <div class="section-label" style="margin-top:20px;">4 Pillars Diagnostic — Which Are Missing?</div>
+        <div class="info-note">If one or more pillars were absent during the appointment, the sale was already lost before the ask. Tap to mark each as <strong style="color:var(--red)">Missing</strong> or <strong style="color:var(--green)">Present</strong>.</div>
+        <div class="pillars-grid">
+          <div class="pillar" id="p-need" onclick="togglePillar('p-need')">
+            <div class="pillar-name">Need</div>
+            <div class="pillar-desc">Did the guest say out loud they are stuck and need help?</div>
+          </div>
+          <div class="pillar" id="p-emotion" onclick="togglePillar('p-emotion')">
+            <div class="pillar-name">Emotion</div>
+            <div class="pillar-desc">Did we get them to a 10/10 emotional state about changing today?</div>
+          </div>
+          <div class="pillar" id="p-value" onclick="togglePillar('p-value')">
+            <div class="pillar-name">Value</div>
+            <div class="pillar-desc">Did they believe Aira's program would get them results?</div>
+          </div>
+          <div class="pillar" id="p-urgency" onclick="togglePillar('p-urgency')">
+            <div class="pillar-name">Urgency</div>
+            <div class="pillar-desc">Was there a compelling reason to buy today?</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DIAGNOSIS RESULTS -->
+      <div class="diagnosis-box" id="dx-leads">
+        <div class="dx-header leads">⚡ Diagnosis: LEADS PROBLEM</div>
+        <div class="dx-body">
+          <p>The gym is not generating enough new lead volume. Fix the top of the funnel first — nothing else matters until people are coming in.</p>
+          <div class="section-label">Fastest Levers — Pull In Order</div>
+          <div class="lever-list">
+            <div class="lever"><div class="lever-priority">1</div><div class="lever-text">Run ads immediately if not running. Increase spend if budget is below $15/day.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">2</div><div class="lever-text">CPL above $15–$20? Change the ad offer or creative. Test: giveaway, keyfob, or bootcamp offer.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">3</div><div class="lever-text">Reply to every ad comment: "Great. Sending you a message" → DM the first script immediately. Do not change the script.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">4</div><div class="lever-text">Ask for referrals at end of every new sale — use the "First Month Only" referral script. 5 referrals per signup.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">5</div><div class="lever-text">Post the keyfob offer into local Facebook groups. Hand out 10 seven-day free passes in person today.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">6</div><div class="lever-text">Send re-engagement text/email blast to all cold leads from last 90 days in GHL — keyfob or free trial offer.</div><div class="lever-speed speed-mid">Medium</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagnosis-box" id="dx-appts">
+        <div class="dx-header appts">⚡ Diagnosis: APPOINTMENT PROBLEM</div>
+        <div class="dx-body">
+          <p>Leads are coming in but not converting to booked or showed appointments. This is a speed-to-lead, follow-up discipline, or booking timing issue. The operator is letting leads go cold.</p>
+          <div class="section-label">Fastest Levers — Pull In Order</div>
+          <div class="lever-list">
+            <div class="lever"><div class="lever-priority">1</div><div class="lever-text">Are they calling every unbooked lead daily? 15 minutes. Use the approved call script — do not change it.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">2</div><div class="lever-text">Are they DMing Instagram followers with the approved script? Following people who already follow them? Do not change the script.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">3</div><div class="lever-text">Book same-day or next-day — always shooting for same-day. Same-day bookings have the highest show rates.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">4</div><div class="lever-text">Confirm every appointment: text 2 hours before. If no reply, text again 1 hour before.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">5</div><div class="lever-text">Rebook no-shows relentlessly — they ARE interested. Use urgency: "last day to claim" offers or giveaways.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">6</div><div class="lever-text">Audit GHL pipeline: is every lead in the correct stage? (No show / Confirmed / Sold). Update Google Sheets color coding.</div><div class="lever-speed speed-mid">Medium</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="diagnosis-box" id="dx-closing">
+        <div class="dx-header closing">⚡ Diagnosis: CLOSING PROBLEM</div>
+        <div class="dx-body">
+          <p>People are showing up but not signing. The operator is missing one or more of the 4 Pillars, skipping script steps, or not using drops and objection handling. <strong style="color:var(--accent)">Personality doesn't sell. Process does.</strong></p>
+          <div class="section-label">Fastest Levers — Pull In Order</div>
+          <div class="lever-list">
+            <div class="lever"><div class="lever-priority">1</div><div class="lever-text">Watch 2–3 live appointments in person — do not just ask, observe. Find exactly which step breaks down.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">2</div><div class="lever-text">Are they using the full tour + sit down + assume the sale script? Check the 4 Pillars above — which is missing?</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">3</div><div class="lever-text">Are they using drops? (Coupon, brand ambassador, etc.) These are close tools — not discounts.</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">4</div><div class="lever-text">EFT below $69 or PIF below $200? They are under-presenting. Are they offering free training session with every signup?</div><div class="lever-speed speed-fast">Fast</div></div>
+            <div class="lever"><div class="lever-priority">5</div><div class="lever-text">Go in and make the calls, book the appointments, make the sales yourself. SHOW them. People believe when they see. Make them a believer.</div><div class="lever-speed speed-mid">Medium</div></div>
+            <div class="lever"><div class="lever-priority">6</div><div class="lever-text">Push 2 PIFs from existing members + 2 from new members this month. Get 5 referrals from every new signup.</div><div class="lever-speed speed-mid">Medium</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 3: DAILY WORKFLOW AUDIT -->
+  <div class="phase" id="phase3">
+    <div class="phase-header" onclick="togglePhase('phase3','s3')">
+      <div class="phase-num">03</div>
+      <div class="phase-title">Daily Workflow Audit
+        <div class="phase-subtitle">Verify the operator is executing the required daily activities — every day</div>
+      </div>
+      <div class="phase-toggle">›</div>
+    </div>
+    <div class="phase-body">
+      <div class="info-note">These are the non-negotiable daily activities for any struggling location. Tap each to mark complete.</div>
+      <div class="checklist">
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box">✓</div>
+          <div class="check-content">
+            <strong>1. Call All Unbooked Leads (~15 min)</strong>
+            Script: "Hi, this is ___ with the brand new Aira fitness gym in ___! How are you?! I was just calling because I do have a couple all access keyfobs to try out the gym, would you like one?" — Do not change this script. Extensively tested.
+          </div>
+          <div class="check-time">~15 min</div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box">✓</div>
+          <div class="check-content">
+            <strong>2. DM Instagram Followers (~15 min)</strong>
+            Follow people who already follow you. DM: "Hi, this is ___ with the brand new Aira fitness gym in ___! I do have a couple free ALL access passes left… would you like one?" — Do not change this script. Extensively tested.
+          </div>
+          <div class="check-time">~15 min</div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box">✓</div>
+          <div class="check-content">
+            <strong>3. Work Facebook Ad Comments</strong>
+            Reply to every new comment: "Great. Sending you a message" → DM the first message script immediately.
+          </div>
+          <div class="check-time">Daily</div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box">✓</div>
+          <div class="check-content">
+            <strong>4. Work Instagram Comments</strong>
+            Comment back "great. Sending you a message" → add them as a friend → DM the first message script.
+          </div>
+          <div class="check-time">Daily</div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box">✓</div>
+          <div class="check-content">
+            <strong>5. Update Monthly Numbers</strong>
+            Track: leads, appts booked, closes, booking %, close %, ad spend, money made. Update GHL pipeline (no show / confirmed / sold). Update Google Sheets with correct color coding.
+          </div>
+          <div class="check-time">Daily</div>
+        </div>
+        <div class="check-item" onclick="toggleCheck(this)">
+          <div class="check-box">✓</div>
+          <div class="check-content">
+            <strong>BONUS: Local Facebook Groups + Free Passes</strong>
+            Post the keyfob offer into local Facebook groups. Hand out 10 seven-day free passes in person.
+          </div>
+          <div class="check-time">Bonus</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 4: ASSESSMENT -->
+  <div class="phase" id="phase4">
+    <div class="phase-header" onclick="togglePhase('phase4','s4')">
+      <div class="phase-num">04</div>
+      <div class="phase-title">Write the Assessment
+        <div class="phase-subtitle">Document the diagnosis, root cause, and 7-day sprint before leaving the gym</div>
+      </div>
+      <div class="phase-toggle">›</div>
+    </div>
+    <div class="phase-body">
+      <div class="info-note" style="margin-bottom:16px;"><strong>VP Reminder:</strong> Always lead by showing. Go in and make the calls, book the appointments, make the sales yourself. People believe when they see. Don't just tell — SHOW. Make them a believer.</div>
+
+      <div class="section-label">What I Observed (Gym Success Report + Floor)</div>
+      <div class="assessment-wrap">
+        <textarea placeholder="What did the data tell you? What did you see on the floor? E.g.: 'Lead volume is solid at 51/mo but booking rate is only 19%. Operator is not calling leads daily — most leads are getting one text with no follow-up call. GHL pipeline is not updated and has no color coding.'"></textarea>
+      </div>
+
+      <div class="section-label" style="margin-top:16px;">Root Cause (The Single Biggest Problem)</div>
+      <div class="assessment-wrap">
+        <textarea style="min-height:80px;" placeholder="What behavior or broken system is the real cause? E.g.: 'Franchisee is skipping the daily call workflow entirely. Leads are going cold because there is no voice contact — only one text is being sent.'"></textarea>
+      </div>
+
+      <div class="section-label" style="margin-top:16px;">Missing Pillars to Coach (if closing issue)</div>
+      <div class="assessment-wrap">
+        <textarea style="min-height:70px;" placeholder="Which of the 4 Pillars (Need, Emotion, Value, Urgency) are being skipped? How will you coach them? E.g.: 'Urgency is completely absent — no compelling reason to sign today. They are presenting offers with no deadline or scarcity.'"></textarea>
+      </div>
+
+      <div class="section-label" style="margin-top:16px;">7-Day Sprint Goals</div>
+      <div class="assessment-wrap">
+        <textarea placeholder="3–5 specific, measurable actions due within 7 days. Include accountability checkpoints. E.g.:&#10;1. Call every unbooked lead daily this week — VP checks GHL call log on Friday&#10;2. Show rate goal: 45%+ by end of week&#10;3. Roleplay full sales script with franchisee by Wednesday — VP to observe 1 live appt Thursday&#10;4. Post keyfob offer in 3 local Facebook groups by tomorrow&#10;5. Push 2 PIFs before Sunday"></textarea>
+      </div>
+
+      <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button onclick="window.print()" style="background:var(--accent);color:#000;border:none;padding:10px 20px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:1px;cursor:pointer;border-radius:2px;">Print / Save PDF</button>
+        <button onclick="resetAll()" style="background:transparent;color:var(--muted);border:1px solid var(--border);padding:10px 20px;font-family:'DM Sans',sans-serif;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:1px;cursor:pointer;border-radius:2px;">Reset</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const nodes = {};
+
+  function togglePhase(id, stepId) {
+    document.getElementById(id).classList.toggle('active');
+    document.getElementById(stepId).classList.add('done');
+  }
+
+  function setNode(id, val) {
+    nodes[id] = val;
+    const el = document.getElementById(id);
+    el.classList.remove('selected-yes','selected-no');
+    el.classList.add(val === 'yes' ? 'selected-yes' : 'selected-no');
+    el.querySelector('.btn-yn.yes').classList.toggle('active', val === 'yes');
+    el.querySelector('.btn-yn.no').classList.toggle('active', val === 'no');
+    runDiagnosis();
+  }
+
+  function togglePillar(id) {
+    const el = document.getElementById(id);
+    if (el.classList.contains('missing')) { el.classList.remove('missing'); el.classList.add('present'); }
+    else if (el.classList.contains('present')) { el.classList.remove('present'); }
+    else { el.classList.add('missing'); }
+  }
+
+  function toggleCheck(el) { el.classList.toggle('done'); }
+
+  function pct(n, d) { if (!d) return null; return Math.round((n/d)*100); }
+
+  function setRate(badgeId, valId, val, warnBelow) {
+    const b = document.getElementById(badgeId);
+    const v = document.getElementById(valId);
+    if (val === null) { v.textContent = '—'; b.className = 'rate-badge'; return; }
+    v.textContent = val + '%';
+    b.className = 'rate-badge ' + (val < warnBelow ? 'rate-warn' : 'rate-ok');
+  }
+
+  function flag(id, state) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove('warn','ok');
+    if (state) el.classList.add(state);
+  }
+
+  function runDiagnosis() {
+    const leads = parseFloat(document.getElementById('v-leads').value)||0;
+    const appts = parseFloat(document.getElementById('v-appts').value)||0;
+    const shows = parseFloat(document.getElementById('v-shows').value)||0;
+    const closes = parseFloat(document.getElementById('v-closes').value)||0;
+    const newThis = parseFloat(document.getElementById('v-new-this').value)||0;
+    const newLast = parseFloat(document.getElementById('v-new-last').value)||0;
+    const cancel = parseFloat(document.getElementById('v-cancel').value)||0;
+    const eft = parseFloat(document.getElementById('v-eft').value)||0;
+    const pif = parseFloat(document.getElementById('v-pif').value)||0;
+    const adspend = parseFloat(document.getElementById('v-adspend').value)||0;
+    const cpl = parseFloat(document.getElementById('v-cpl').value)||0;
+    const adsVal = document.getElementById('v-ads').value;
+
+    const bookingRate = pct(appts, leads);
+    const showRate = pct(shows, appts);
+    const closeRate = pct(closes, shows);
+    const ltoSale = pct(closes, leads);
+
+    setRate('rb-booking','rv-booking', bookingRate, 50);
+    setRate('rb-show','rv-show', showRate, 40);
+    setRate('rb-close','rv-close', closeRate, 75);
+    setRate('rb-ltosale','rv-ltosale', ltoSale, 30);
+
+    flag('mc-leads', leads > 0 && leads < 30 ? 'warn' : leads >= 40 ? 'ok' : '');
+    flag('mc-new-this', newThis > 0 && newLast > 0 && newThis < newLast * 0.7 ? 'warn' : (newThis > 0 && newLast > 0 && newThis >= newLast * 0.9 ? 'ok' : ''));
+    flag('mc-cancel', cancel > 0 && newThis > 0 && cancel > newThis * 0.5 ? 'warn' : '');
+    flag('mc-eft', eft > 0 && eft < 69 ? 'warn' : eft >= 69 ? 'ok' : '');
+    flag('mc-pif', pif > 0 && pif < 200 ? 'warn' : pif >= 200 ? 'ok' : '');
+    flag('mc-appts', bookingRate !== null && bookingRate < 50 ? 'warn' : bookingRate >= 50 ? 'ok' : '');
+    flag('mc-ads', adsVal === 'no' || adsVal === 'paused' ? 'warn' : adsVal === 'yes' ? 'ok' : '');
+    flag('mc-adspend', adspend > 0 && adspend < 15 ? 'warn' : adspend >= 15 ? 'ok' : '');
+    flag('mc-cpl', cpl > 20 ? 'warn' : cpl > 0 && cpl <= 15 ? 'ok' : '');
+
+    const leadsIssue = nodes['dn1'] === 'yes';
+    const apptIssue = nodes['dn2'] === 'yes';
+    const closeIssue = nodes['dn3'] === 'yes';
+
+    document.getElementById('dx-leads').classList.toggle('show', leadsIssue);
+    document.getElementById('dx-appts').classList.toggle('show', apptIssue && !leadsIssue);
+    document.getElementById('dx-closing').classList.toggle('show', closeIssue && !leadsIssue && !apptIssue);
+    document.getElementById('pillars-section').style.display = (nodes['dn3'] === 'yes') ? 'block' : 'none';
+  }
+
+  function resetAll() {
+    if (!confirm('Reset all data?')) return;
+    document.querySelectorAll('input[type="number"]').forEach(i => i.value = '');
+    document.querySelectorAll('textarea').forEach(t => t.value = '');
+    document.getElementById('v-ads').value = '';
+    document.getElementById('location-name').value = '';
+    Object.keys(nodes).forEach(k => delete nodes[k]);
+    document.querySelectorAll('.decision-node').forEach(n => n.classList.remove('selected-yes','selected-no'));
+    document.querySelectorAll('.btn-yn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.diagnosis-box').forEach(b => b.classList.remove('show'));
+    document.querySelectorAll('.check-item').forEach(c => c.classList.remove('done'));
+    document.querySelectorAll('.pillar').forEach(p => p.classList.remove('missing','present'));
+    document.getElementById('pillars-section').style.display = 'none';
+    ['rb-booking','rb-show','rb-close','rb-ltosale'].forEach(id => document.getElementById(id).className = 'rate-badge');
+    ['rv-booking','rv-show','rv-close','rv-ltosale'].forEach(id => document.getElementById(id).textContent = '—');
+  }
+</script>
+</body>
+</html>
